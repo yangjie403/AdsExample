@@ -1,0 +1,49 @@
+# Gradle、Kotlin 和 Android 插件生成的缓存及构建目录
+.gradle/
+.kotlin/
+.agp/
+build/
+.gradletasknamecache
+
+# 本机 SDK 路径和配置
+local.properties
+
+# Android Studio / IntelliJ IDEA 项目文件
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# 原生代码构建缓存
+.externalNativeBuild/
+.cxx/
+
+# 安装包及编译产物；保留 Gradle Wrapper 和 libs 中的 JAR、AAR 依赖
+*.apk
+*.apk.idsig
+*.aab
+*.ap_
+*.dex
+*.class
+
+# 签名密钥及本地签名配置
+*.jks
+*.keystore
+key.properties
+keystore.properties
+signing.properties
+
+# 性能分析、堆转储和日志
+captures/
+*.hprof
+*.hprof.*
+*.log
+
+# 操作系统和编辑器临时文件
+.DS_Store
+._*
+Thumbs.db
+Desktop.ini
+*.swp
+*.swo
+*~
