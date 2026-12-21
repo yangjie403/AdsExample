@@ -27,6 +27,10 @@ internal class AdMobProvider(
     private val unitIds: Map<AdSlot, String>
 ) : AdProvider {
 
+    companion object {
+        private const val TAG = "AdMobProvider"
+    }
+
     private val mainHandler = Handler(Looper.getMainLooper())
 
     /** 在独立后台线程初始化 SDK，完成或异常后切回主线程通知管理器。 */
@@ -54,17 +58,14 @@ internal class AdMobProvider(
         onComplete: (Result<FullscreenAd>) -> Unit
     ) {
         val startedAt = SystemClock.elapsedRealtime()
-        Log.d("AdMobProvider", "开始加载广告 type=${slot.logName}")
+        Log.d(TAG, "开始加载广告 type=${slot.logName}")
         try {
             val request = AdRequest.Builder(unitIds.getValue(slot)).build()
             if (slot == AdSlot.APP_OPEN) {
                 AppOpenAd.load(request, object : AdLoadCallback<AppOpenAd> {
                     override fun onAdLoaded(ad: AppOpenAd) {
                         val elapsedMs = SystemClock.elapsedRealtime() - startedAt
-                        Log.d(
-                            "AdMobProvider",
-                            "加载成功 type=${slot.logName}, elapsedMs=$elapsedMs"
-                        )
+                        Log.d(TAG, "加载成功 type=${slot.logName}, elapsedMs=$elapsedMs")
                         mainHandler.post {
                             onComplete(Result.success(wrap(slot, ad) { activity, _ ->
                                 ad.show(activity)
@@ -80,10 +81,7 @@ internal class AdMobProvider(
                 RewardedAd.load(request, object : AdLoadCallback<RewardedAd> {
                     override fun onAdLoaded(ad: RewardedAd) {
                         val elapsedMs = SystemClock.elapsedRealtime() - startedAt
-                        Log.d(
-                            "AdMobProvider",
-                            "加载成功 type=${slot.logName}, elapsedMs=$elapsedMs"
-                        )
+                        Log.d(TAG, "加载成功 type=${slot.logName}, elapsedMs=$elapsedMs")
                         mainHandler.post {
                             onComplete(
                                 Result.success(wrap(slot, ad) { activity, onUserEarnedReward ->
@@ -94,7 +92,7 @@ internal class AdMobProvider(
                                         )
                                         mainHandler.post {
                                             Log.d(
-                                                "AdMobProvider",
+                                                TAG,
                                                 "用户获得奖励 type=${reward.type}, amount=${reward.amount}"
                                             )
                                             onUserEarnedReward(reward)
@@ -113,10 +111,7 @@ internal class AdMobProvider(
                 InterstitialAd.load(request, object : AdLoadCallback<InterstitialAd> {
                     override fun onAdLoaded(ad: InterstitialAd) {
                         val elapsedMs = SystemClock.elapsedRealtime() - startedAt
-                        Log.d(
-                            "AdMobProvider",
-                            "加载成功 type=${slot.logName}, elapsedMs=$elapsedMs"
-                        )
+                        Log.d(TAG, "加载成功 type=${slot.logName}, elapsedMs=$elapsedMs")
                         mainHandler.post {
                             onComplete(Result.success(wrap(slot, ad) { activity, _ ->
                                 ad.show(activity)
@@ -131,10 +126,9 @@ internal class AdMobProvider(
             }
         } catch (error: Exception) {
             val elapsedMs = SystemClock.elapsedRealtime() - startedAt
-            Log.d(
-                "AdMobProvider",
-                "加载失败 type=${slot.logName}, elapsedMs=$elapsedMs, " +
-                        "exception=${error.message}",
+            Log.e(
+                TAG,
+                "加载失败 type=${slot.logName}, elapsedMs=$elapsedMs, " + "exception=${error.message}",
                 error
             )
             mainHandler.post { onComplete(Result.failure(error)) }
@@ -149,10 +143,9 @@ internal class AdMobProvider(
         callback: (Result<FullscreenAd>) -> Unit
     ) {
         val elapsedMs = System.currentTimeMillis() - startedAt
-        Log.d(
-            "AdMobProvider",
-            "广告加载失败 type=${slot.logName}, elapsedMs=$elapsedMs, " +
-                    "code=${error.code}, message=${error.message}"
+        Log.e(
+            TAG,
+            "广告加载失败 type=${slot.logName}, elapsedMs=$elapsedMs, " + "code=${error.code}, message=${error.message}"
         )
         mainHandler.post { callback(Result.failure(IllegalStateException(error.message))) }
     }
@@ -173,51 +166,42 @@ internal class AdMobProvider(
                 is AppOpenAd -> ad.adEventCallback = object : AppOpenAdEventCallback {
                     /** 用户关闭开屏后通知上层结束本次展示。 */
                     override fun onAdDismissedFullScreenContent() {
+                        Log.d(TAG, "开屏广告展示结束")
                         finish()
                     }
 
                     /** 开屏展示失败也必须通知结束，避免全屏展示锁一直被占用。 */
                     override fun onAdFailedToShowFullScreenContent(fullScreenContentError: FullScreenContentError) {
-                        Log.d(
-                            "AdMobProvider",
-                            "App open show failed: ${fullScreenContentError.code}"
-                        )
+                        Log.d(TAG, "开屏广告展示失败: ${fullScreenContentError.code}")
                         finish()
                     }
                 }
 
                 is InterstitialAd -> ad.adEventCallback = object : InterstitialAdEventCallback {
                     override fun onAdDismissedFullScreenContent() {
+                        Log.d(TAG, "插屏广告展示结束")
                         finish()
                     }
 
                     override fun onAdFailedToShowFullScreenContent(fullScreenContentError: FullScreenContentError) {
-                        Log.d(
-                            "AdMobProvider",
-                            "Interstitial show failed: ${fullScreenContentError.code}"
-                        )
+                        Log.d(TAG, "插屏广告展示失败: ${fullScreenContentError.code}")
                         finish()
                     }
                 }
 
                 is RewardedAd -> ad.adEventCallback = object : RewardedAdEventCallback {
                     override fun onAdDismissedFullScreenContent() {
+                        Log.d(TAG, "激励广告展示结束")
                         finish()
                     }
 
                     override fun onAdFailedToShowFullScreenContent(fullScreenContentError: FullScreenContentError) {
-                        Log.d(
-                            "AdMobProvider",
-                            "Rewarded show failed: ${fullScreenContentError.code}"
-                        )
+                        Log.d(TAG, "激励广告展示失败: ${fullScreenContentError.code}")
                         finish()
                     }
                 }
             }
-            Log.d(
-                "AdMobProvider",
-                "开始展示广告 type=${slot.logName}"
-            )
+            Log.d(TAG, "开始展示广告 type=${slot.logName}")
             showAd(activity, onUserEarnedReward)
         }
 
