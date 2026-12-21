@@ -57,6 +57,10 @@ class AppAdManager(
     val isShowingFullscreenAd: Boolean
         get() = cache.isShowing
 
+    private var _adsReady = MutableStateFlow(false)
+    val adsReady: StateFlow<Boolean> = _adsReady.asStateFlow()
+
+
     private val cache = FullscreenAdCache(
         lifetimes = AdsConfig.cacheLifetimes,
         now = SystemClock::elapsedRealtime,
@@ -278,6 +282,7 @@ class AppAdManager(
             initializing = false
             initialized = result.isSuccess
             if (initialized) {
+                _adsReady.value = true
                 consentRetryJob?.cancel()
                 consentRetryJob = null
                 if (foreground && consentReady) cache.resume()

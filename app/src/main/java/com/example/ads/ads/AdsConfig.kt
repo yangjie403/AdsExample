@@ -7,6 +7,8 @@ object AdsConfig {
 
     const val ADMOB_APP_ID = "ca-app-pub-3940256099942544~3347511713"
 
+    const val BANNER_AD_UNIT_ID = "ca-app-pub-3940256099942544/9214589741"
+
     // 使用当前官方文档列出的测试 ID，两个插屏缓存位共用插屏测试单元。
     val adUnitIds = mapOf(
         AdSlot.APP_OPEN to
