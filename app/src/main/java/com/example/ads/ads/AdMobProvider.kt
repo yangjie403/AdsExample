@@ -17,6 +17,10 @@ import com.google.android.libraries.ads.mobile.sdk.common.LoadAdError
 import com.google.android.libraries.ads.mobile.sdk.initialization.InitializationConfig
 import com.google.android.libraries.ads.mobile.sdk.interstitial.InterstitialAd
 import com.google.android.libraries.ads.mobile.sdk.interstitial.InterstitialAdEventCallback
+import com.google.android.libraries.ads.mobile.sdk.nativead.NativeAdLoader
+import com.google.android.libraries.ads.mobile.sdk.nativead.NativeAdLoaderCallback
+import com.google.android.libraries.ads.mobile.sdk.nativead.NativeAd as GmaNativeAd
+import com.google.android.libraries.ads.mobile.sdk.nativead.NativeAdRequest
 import com.google.android.libraries.ads.mobile.sdk.rewarded.RewardedAd
 import com.google.android.libraries.ads.mobile.sdk.rewarded.RewardedAdEventCallback
 import java.util.concurrent.Executors
@@ -24,7 +28,8 @@ import java.util.concurrent.Executors
 /** AdMob 平台适配器，仅此处依赖 SDK 的初始化、加载及广告回调类型。 */
 internal class AdMobProvider(
     private val appId: String,
-    private val unitIds: Map<AdSlot, String>
+    private val unitIds: Map<AdSlot, String>,
+    private val nativeUnitIds: Map<NativeAdSlot, String>
 ) : AdProvider {
 
     companion object {
@@ -209,5 +214,52 @@ internal class AdMobProvider(
             ad.destroy()
         }
 
+    }
+
+    override fun loadNative(slot: NativeAdSlot, onComplete: (Result<NativeAdHandle>) -> Unit) {
+        val adUnitId = nativeUnitIds[slot]
+
+        if (adUnitId == null) {
+            mainHandler.post {
+                onComplete(Result.failure(IllegalArgumentException("没有配置原生广告单元：$slot")))
+            }
+            return
+        }
+
+        try {
+            val request =
+                NativeAdRequest.Builder(adUnitId, listOf(GmaNativeAd.NativeAdType.NATIVE)).build()
+            NativeAdLoader.load(request, object : NativeAdLoaderCallback {
+                override fun onNativeAdLoaded(nativeAd: GmaNativeAd) {
+                    mainHandler.post { onComplete(Result.success(AdMobNativeAd(nativeAd))) }
+                }
+
+                override fun onAdFailedToLoad(adError: LoadAdError) {
+                    mainHandler.post {
+                        onComplete(
+                            Result.failure(
+                                IllegalStateException(
+                                    "原生广告加载失败 code=${adError.code}, " +
+                                            "message=${adError.message}",
+                                )
+                            )
+                        )
+                    }
+                }
+            })
+        } catch (error: Exception) {
+            mainHandler.post {
+                onComplete(Result.failure(error))
+            }
+        }
+    }
+
+    override val nativeAdRenderer: NativeAdRenderer
+        get() = AdMobNativeAdRenderer()
+}
+
+internal class AdMobNativeAd(internal val sdkAd: GmaNativeAd) : NativeAdHandle {
+    override fun destroy() {
+        sdkAd.destroy()
     }
 }

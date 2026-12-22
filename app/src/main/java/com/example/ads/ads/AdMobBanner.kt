@@ -56,10 +56,11 @@ fun AdMobBanner(
                         loadAd(request, object : AdLoadCallback<BannerAd> {
                             override fun onAdLoaded(ad: BannerAd) {
                                 Log.d("AdMobBanner", "横幅广告加载成功")
-                                refreshScope.launch {
-                                    delay(REFRESH_DELAY_AFTER_SUCCESS_MS)
-                                    freshGeneration++
-                                }
+                                // 手动刷新
+                                // refreshScope.launch {
+                                //     delay(REFRESH_DELAY_AFTER_SUCCESS_MS)
+                                //     freshGeneration++
+                                // }
                             }
 
                             override fun onAdFailedToLoad(adError: LoadAdError) {
@@ -67,10 +68,10 @@ fun AdMobBanner(
                                     "AdMobBanner",
                                     "横幅广告加载失败 code=${adError.code}, message=${adError.message}",
                                 )
-                                refreshScope.launch {
-                                    delay(RETRY_DELAY_AFTER_FAILURE_MS)
-                                    freshGeneration++
-                                }
+                                // refreshScope.launch {
+                                //     delay(RETRY_DELAY_AFTER_FAILURE_MS)
+                                //     freshGeneration++
+                                // }
                             }
                         })
                     }

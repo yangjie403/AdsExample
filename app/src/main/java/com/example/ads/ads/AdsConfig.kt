@@ -21,6 +21,10 @@ object AdsConfig {
                 "ca-app-pub-3940256099942544/5224354917"
     )
 
+    val nativeAdUnitIds = mapOf(
+        NativeAdSlot.HOME_FEED to "ca-app-pub-3940256099942544/2247696110",
+    )
+
     // 提前于 SDK 的缓存上限淘汰，避免拿到过期广告。
     val cacheLifetimes = mapOf(
         AdSlot.APP_OPEN to 235 * 60_000L,
@@ -30,5 +34,5 @@ object AdsConfig {
     )
 
     /** 创建当前平台的适配器；切换平台时在此替换实现，业务层继续使用统一接口。 */
-    fun createProvider(): AdProvider = AdMobProvider(ADMOB_APP_ID, adUnitIds)
+    fun createProvider(): AdProvider = AdMobProvider(ADMOB_APP_ID, adUnitIds, nativeAdUnitIds)
 }

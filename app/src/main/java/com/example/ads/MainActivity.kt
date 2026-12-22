@@ -1,6 +1,7 @@
 package com.example.ads
 
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -8,12 +9,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -23,6 +30,10 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ads.ads.AdMobBanner
+import com.example.ads.ads.NativeAdContent
+import com.example.ads.ads.NativeAdHandle
+import com.example.ads.ads.NativeAdRenderer
+import com.example.ads.ads.NativeAdSlot
 import com.example.ads.ui.theme.AdsExampleTheme
 
 class MainActivity : ComponentActivity() {
@@ -38,15 +49,30 @@ class MainActivity : ComponentActivity() {
                 super.onResume(owner)
                 adManager.onHostResumed(this@MainActivity)
             }
+
+            override fun onPause(owner: LifecycleOwner) {
+                super.onPause(owner)
+                adManager.onHostPaused(this@MainActivity)
+            }
         })
 
         setContent {
             AdsExampleTheme {
-                val adsReady = adManager.adsReady.collectAsStateWithLifecycle()
+                val adsReady by adManager.adsReady.collectAsStateWithLifecycle()
+                val nativeAds by adManager.nativeAds.collectAsStateWithLifecycle()
+                val nativeAd = nativeAds[NativeAdSlot.HOME_FEED]
+
+                DisposableEffect(Unit) {
+                    onDispose {
+                        adManager.releaseNative(NativeAdSlot.HOME_FEED)
+                    }
+                }
                 HomeScreen(
-                    showBanner = adsReady.value,
+                    showBanner = adsReady,
                     showInter = { adManager.showInterstitialIfReady(this@MainActivity) },
-                    showRewarded = { adManager.showRewardedIfReady(this@MainActivity) }
+                    showRewarded = { adManager.showRewardedIfReady(this@MainActivity) },
+                    nativeAd = nativeAd,
+                    nativeAdRenderer = adManager.nativeAdRenderer
                 )
             }
         }
@@ -63,14 +89,17 @@ private fun HomeScreen(
     modifier: Modifier = Modifier,
     showInter: (() -> Unit) = {},
     showRewarded: (() -> Unit) = {},
-    showBanner: Boolean = false
+    showBanner: Boolean = false,
+    nativeAd: NativeAdHandle? = null,
+    nativeAdRenderer: NativeAdRenderer? = null,
 ) {
     Scaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(24.dp),
+                .padding(24.dp)
+                .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(
                 space = 20.dp,
@@ -97,6 +126,9 @@ private fun HomeScreen(
             )
             if (showBanner) {
                 AdMobBanner()
+            }
+            if (nativeAd != null && nativeAdRenderer != null) {
+                NativeAdContent(nativeAdRenderer, nativeAd, Modifier.fillMaxWidth())
             }
         }
     }

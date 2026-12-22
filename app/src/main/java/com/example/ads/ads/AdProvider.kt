@@ -2,12 +2,18 @@ package com.example.ads.ads
 
 import android.app.Activity
 import android.app.Application
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 
 enum class AdSlot {
     APP_OPEN,
     INTERSTITIAL_A,
     INTERSTITIAL_B,
     REWARDED,
+}
+
+enum class NativeAdSlot {
+    HOME_FEED
 }
 
 /** 用于日志的广告位名称，避免日志中只显示枚举名而难以判断广告格式。 */
@@ -26,6 +32,10 @@ interface AdProvider {
 
     /** 为指定逻辑广告位加载一条广告；主线程回调加载结果，由上层负责缓存与重试。 */
     fun load(slot: AdSlot, onComplete: (Result<FullscreenAd>) -> Unit)
+
+    fun loadNative(slot: NativeAdSlot, onComplete: (Result<NativeAdHandle>) -> Unit)
+
+    val nativeAdRenderer: NativeAdRenderer
 }
 
 /** 已加载的全屏广告，屏蔽不同平台的展示和资源释放接口。 */
@@ -39,6 +49,23 @@ interface FullscreenAd {
 
     /** 释放已消费或过期广告占用的平台资源，调用后不再展示该实例。 */
     fun destroy()
+}
+
+/**
+ * 广告平台返回的原生广告句柄。
+ *
+ * 业务层不接触 AdMob 或其他平台的原生广告对象。
+ */
+interface NativeAdHandle {
+    fun destroy()
+}
+
+/**
+ * 各广告平台负责实现自己的原生广告渲染逻辑。
+ */
+interface NativeAdRenderer {
+    @Composable
+    fun Render(ad: NativeAdHandle, modifier: Modifier = Modifier)
 }
 
 /** 与广告平台无关的奖励结果，供应用决定如何发放奖励。 */
