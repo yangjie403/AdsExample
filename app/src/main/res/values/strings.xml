@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">AdsExample</string>
+    <string name="native_ad_attribution">广告</string>
 </resources>

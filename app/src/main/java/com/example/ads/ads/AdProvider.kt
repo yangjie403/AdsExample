@@ -16,6 +16,13 @@ enum class NativeAdSlot {
     HOME_FEED
 }
 
+enum class NativeMediaRatio {
+    ANY,
+    LANDSCAPE,
+    PORTRAIT,
+    SQUARE
+};
+
 /** 用于日志的广告位名称，避免日志中只显示枚举名而难以判断广告格式。 */
 internal val AdSlot.logName: String
     get() = when (this) {
@@ -33,9 +40,7 @@ interface AdProvider {
     /** 为指定逻辑广告位加载一条广告；主线程回调加载结果，由上层负责缓存与重试。 */
     fun load(slot: AdSlot, onComplete: (Result<FullscreenAd>) -> Unit)
 
-    fun loadNative(slot: NativeAdSlot, onComplete: (Result<NativeAdHandle>) -> Unit)
-
-    val nativeAdRenderer: NativeAdRenderer
+    val nativeAds: NativeAdPlatform
 }
 
 /** 已加载的全屏广告，屏蔽不同平台的展示和资源释放接口。 */
@@ -51,12 +56,18 @@ interface FullscreenAd {
     fun destroy()
 }
 
+data class NativeAdLoadRequest(
+    val slot: NativeAdSlot,
+    val mediaRatio: NativeMediaRatio = NativeMediaRatio.ANY
+)
+
 /**
  * 广告平台返回的原生广告句柄。
  *
  * 业务层不接触 AdMob 或其他平台的原生广告对象。
  */
 interface NativeAdHandle {
+    val id: String
     fun destroy()
 }
 
@@ -66,6 +77,12 @@ interface NativeAdHandle {
 interface NativeAdRenderer {
     @Composable
     fun Render(ad: NativeAdHandle, modifier: Modifier = Modifier)
+}
+
+interface NativeAdPlatform {
+    val renderer: NativeAdRenderer
+
+    fun load(request: NativeAdLoadRequest, onComplete: (Result<NativeAdHandle>) -> Unit)
 }
 
 /** 与广告平台无关的奖励结果，供应用决定如何发放奖励。 */

@@ -66,11 +66,27 @@ class AppAdManager(
     private var _adsReady = MutableStateFlow(false)
     val adsReady: StateFlow<Boolean> = _adsReady.asStateFlow()
 
-    private val _nativeAds = MutableStateFlow<Map<NativeAdSlot, NativeAdHandle>>(emptyMap())
-    val nativeAds: StateFlow<Map<NativeAdSlot, NativeAdHandle>> = _nativeAds.asStateFlow()
-    private val nativeLoadingSlots = mutableSetOf<NativeAdSlot>()
+    private val nativeCache = NativeAdCache(
+        lifetimes = AdsConfig.nativeAdLifetimes,
+        now = SystemClock::elapsedRealtime,
+        scope = scope,
+        canLoad = {
+            initialized && consentReady && !consentRequesting && foreground
+        },
+        load = { request, onComplete ->
+            provider.nativeAds.load(request = request, onComplete = onComplete)
+        },
+        onLoadFailure = { slot, error ->
+            Log.e(
+                TAG,
+                "原生广告加载失败 slot=$slot, message=${error.message}",
+                error,
+            )
+        }
+    )
+    val nativeAds: StateFlow<Map<NativeAdSlot, NativeAdHandle>> = nativeCache.availableAds
     val nativeAdRenderer: NativeAdRenderer
-        get() = provider.nativeAdRenderer
+        get() = provider.nativeAds.renderer
 
     private val cache = FullscreenAdCache(
         lifetimes = AdsConfig.cacheLifetimes,
@@ -92,6 +108,7 @@ class AppAdManager(
     fun start() {
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
         consentReady = consentInformation.canRequestAds()
+        updateAdsReady()
         if (consentReady) initializeIfNeeded()
     }
 
@@ -99,7 +116,11 @@ class AppAdManager(
     override fun onStart(owner: LifecycleOwner) {
         foreground = true
         appOpenPolicy.onForeground(cache.isShowing)
-        if (initialized && consentReady) cache.resume()
+        if (initialized && consentReady) {
+            cache.resume()
+            nativeCache.resume()
+            AdsConfig.nativeAdLifetimes.keys.forEach(::preloadNative)
+        }
     }
 
     /** 进程退到后台后取消本次开屏机会，暂停缓存重试及过期刷新任务。 */
@@ -108,6 +129,7 @@ class AppAdManager(
         cancelAppOpenAttempt()
         appOpenPolicy.onBackground(cache.isShowing)
         cache.pause()
+        nativeCache.pause()
     }
 
     /**
@@ -292,15 +314,18 @@ class AppAdManager(
         provider.initialize(application) { result ->
             initializing = false
             initialized = result.isSuccess
+            updateAdsReady()
             if (initialized) {
-                _adsReady.value = true
                 consentRetryJob?.cancel()
                 consentRetryJob = null
-                if (foreground && consentReady) cache.resume()
+                if (foreground && consentReady){
+                    cache.resume()
+                    nativeCache.resume()
+                }
                 // 避免主动请求加载时，sdk 还没准备好，再发起一次加载
                 loadRequestedRewardedIfReady()
                 scheduleAppOpenAttempt()
-                preloadNative(NativeAdSlot.HOME_FEED)
+                AdsConfig.nativeAdLifetimes.keys.forEach(::preloadNative)
             } else {
                 Log.d("AppAdManager", "Ad SDK initialization failed")
                 scope.launch {
@@ -318,6 +343,7 @@ class AppAdManager(
         consentRetryJob?.cancel()
         consentRetryJob = null
         consentRequesting = true
+        nativeCache.pause()
         val parameters = ConsentRequestParameters.Builder().apply {
             if (BuildConfig.DEBUG && AdsConfig.umpTestDeviceHashedIds.isNotEmpty()) {
                 val debugSettings = ConsentDebugSettings.Builder(application).apply {
@@ -372,7 +398,6 @@ class AppAdManager(
             scheduleAppOpenAttempt()
         } else {
             cache.pause()
-            releaseAllNative()
             consentRetryJob = scope.launch {
                 delay(30_000L)
                 if (foreground) {
@@ -402,47 +427,26 @@ class AppAdManager(
     }
 
     fun preloadNative(slot: NativeAdSlot) {
-        if (!initialized || !consentReady || consentRequesting) {
-            return
-        }
-
-        if (_nativeAds.value.containsKey(slot)) {
-            return
-        }
-
-        if (!nativeLoadingSlots.add(slot)) {
-            return
-        }
-        Log.d(TAG, "开始加载原生广告")
-        provider.loadNative(slot) { result ->
-            result.fold(
-                onSuccess = { newAd ->
-                    Log.d(TAG, "原生广告加载成功")
-                    _nativeAds.value[slot]?.destroy()
-                    _nativeAds.value += (slot to newAd)
-                },
-                onFailure = { error ->
-                    Log.d(
-                        "AppAdManager",
-                        "原生广告加载失败 slot=$slot, message=${error.message}",
-                        error,
-                    )
-                }
-            )
-        }
+        nativeCache.preload(slot)
     }
 
-    fun releaseNative(slot: NativeAdSlot) {
-        _nativeAds.value[slot]?.destroy()
-        _nativeAds.update { current ->
-            current - slot
-        }
-        nativeLoadingSlots.remove(slot)
+    fun refreshNative(slot: NativeAdSlot) {
+        nativeCache.refresh(slot)
     }
 
-    fun releaseAllNative() {
-        _nativeAds.value.values.forEach { it.destroy() }
-        _nativeAds.value = emptyMap()
-        nativeLoadingSlots.clear()
+    internal fun acquireNative(
+        slot: NativeAdSlot,
+        expectedAd: NativeAdHandle
+    ): NativeAdLease? {
+        return nativeCache.acquire(slot, expectedAd)
+    }
+
+    private fun updateAdsReady() {
+        val ready = initialized && consentReady
+        _adsReady.value = ready
+
+        if (!ready) {
+            nativeCache.clear()
+        }
     }
 }

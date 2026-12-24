@@ -33,6 +33,11 @@ object AdsConfig {
         AdSlot.REWARDED to 55 * 60_000L
     )
 
+    val nativeAdLifetimes = mapOf(
+        NativeAdSlot.HOME_FEED to 55 * 60_000L,
+    )
+    val nativeAdMediaRatios = mapOf(NativeAdSlot.HOME_FEED to NativeMediaRatio.LANDSCAPE)
+
     /** 创建当前平台的适配器；切换平台时在此替换实现，业务层继续使用统一接口。 */
     fun createProvider(): AdProvider = AdMobProvider(ADMOB_APP_ID, adUnitIds, nativeAdUnitIds)
 }

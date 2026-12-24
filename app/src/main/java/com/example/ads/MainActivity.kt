@@ -1,7 +1,6 @@
 package com.example.ads
 
 import android.os.Bundle
-import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -17,10 +16,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -30,8 +29,9 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ads.ads.AdMobBanner
-import com.example.ads.ads.NativeAdContent
+import com.example.ads.ads.AppAdManager
 import com.example.ads.ads.NativeAdHandle
+import com.example.ads.ads.NativeAdPlacement
 import com.example.ads.ads.NativeAdRenderer
 import com.example.ads.ads.NativeAdSlot
 import com.example.ads.ui.theme.AdsExampleTheme
@@ -61,13 +61,8 @@ class MainActivity : ComponentActivity() {
                 val adsReady by adManager.adsReady.collectAsStateWithLifecycle()
                 val nativeAds by adManager.nativeAds.collectAsStateWithLifecycle()
                 val nativeAd = nativeAds[NativeAdSlot.HOME_FEED]
-
-                DisposableEffect(Unit) {
-                    onDispose {
-                        adManager.releaseNative(NativeAdSlot.HOME_FEED)
-                    }
-                }
                 HomeScreen(
+                    adManager = adManager,
                     showBanner = adsReady,
                     showInter = { adManager.showInterstitialIfReady(this@MainActivity) },
                     showRewarded = { adManager.showRewardedIfReady(this@MainActivity) },
@@ -92,7 +87,11 @@ private fun HomeScreen(
     showBanner: Boolean = false,
     nativeAd: NativeAdHandle? = null,
     nativeAdRenderer: NativeAdRenderer? = null,
+    adManager: AppAdManager? = null,
 ) {
+    var feedRefreshKey by rememberSaveable {
+        mutableIntStateOf(0)
+    }
     Scaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
         Column(
             modifier = Modifier
@@ -127,8 +126,13 @@ private fun HomeScreen(
             if (showBanner) {
                 AdMobBanner()
             }
-            if (nativeAd != null && nativeAdRenderer != null) {
-                NativeAdContent(nativeAdRenderer, nativeAd, Modifier.fillMaxWidth())
+            if (adManager != null) {
+                NativeAdPlacement(
+                    manager = adManager,
+                    slot = NativeAdSlot.HOME_FEED,
+                    modifier = Modifier.fillMaxWidth(),
+                    refreshKey = feedRefreshKey,
+                )
             }
         }
     }
